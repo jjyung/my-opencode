@@ -8,9 +8,9 @@ const CONFIG_PATH = path.resolve(__dirname, "..", "opencode.json");
 
 const PROFILE_MAP = Object.freeze({
   // opencode-go（全部 max effort）：
-  //   model  (預設 implementation agents)         → gpt-6-luna max
+  //   model  (預設 implementation agents / uiux)  → gpt-6-luna max
   //   heavy  (SA/SD/reviewer/team-lead/architect) → claude-haiku-5-5 max
-  //   small  (verifier / title)                   → deepseek-v4.1-flash max
+  //   small  (verifier / tests / docs / title)    → deepseek-v4.1-flash max
   opencode: Object.freeze({
     model: "opencode-go/gpt-6-luna",
     model_variant: "max",
@@ -27,8 +27,8 @@ const PROFILE_MAP = Object.freeze({
   }),
   // OpenAI 系列：effort 透過 `provider/model#variant` 指定（opencode 內建 variant，不需 provider 覆寫）。
   //   heavy  (SA/SD/reviewer/team-lead/architect) → gpt-6.2-sol medium （最高）
-  //   model  (預設 implementation agents)         → gpt-6.2-sol low    （其次）
-  //   small  (verifier / title)                   → gpt-6.1-terra medium（最低）
+  //   model  (預設 implementation agents / uiux)  → gpt-6.2-sol low    （其次）
+  //   small  (verifier / tests / docs / title)    → gpt-6.1-terra medium（最低）
   openai: Object.freeze({
     model: "openai/gpt-6.2-sol",
     model_variant: "low",
@@ -38,27 +38,40 @@ const PROFILE_MAP = Object.freeze({
     heavy_variant: "medium",
   }),
   // GitHub Copilot：effort 透過 `provider/model#variant` 指定（opencode 內建 variant，不需 provider 覆寫）。
-  //   heavy  (SA/SD/reviewer/team-lead/architect) → gpt-6.1-sol medium （最高）
-  //   model  (預設 implementation agents)         → claude-haiku-5.5 xhigh（其次）
-  //   small  (verifier / title)                   → gpt-6-luna max      （最低）
+  //   heavy  (SA/SD/reviewer/team-lead/architect) → gpt-6.2-sol medium （最高）
+  //   model  (預設 implementation agents / uiux)  → claude-haiku-5.5 xhigh（其次）
+  //   small  (verifier / tests / docs / title)    → gpt-6-luna max      （最低）
   copilot: Object.freeze({
     model: "github-copilot/claude-haiku-5.5",
     model_variant: "xhigh",
     small_model: "github-copilot/gpt-6-luna",
     small_variant: "max",
-    heavy_model: "github-copilot/gpt-6.1-sol",
+    heavy_model: "github-copilot/gpt-6.2-sol",
     heavy_variant: "medium",
   }),
   // Anthropic 系列：effort 透過 `provider/model#variant` 指定（opencode 內建 variant，不需 provider 覆寫）。
-  //   heavy  (SA/SD/reviewer/team-lead/architect) → sonnet-5-5 high   （最高）
-  //   model  (預設 implementation agents)         → haiku-5-5  max    （其次）
-  //   small  (verifier / title)                   → haiku-5-5  high   （最低）
+  //   heavy  (SA/SD/reviewer/team-lead/architect) → sonnet-5-6 high   （最高）
+  //   model  (預設 implementation agents / uiux)  → haiku-5-5  max    （其次）
+  //   small  (verifier / tests / docs / title)    → haiku-5-5  high   （最低）
   anthropic: Object.freeze({
     model: "anthropic/claude-haiku-5-5",
     model_variant: "max",
     small_model: "anthropic/claude-haiku-5-5",
     small_variant: "high",
-    heavy_model: "anthropic/claude-sonnet-5-5",
+    heavy_model: "anthropic/claude-sonnet-5-6",
+    heavy_variant: "high",
+  }),
+  // Claude Code（claude-agent provider）：用別名 opus / sonnet / haiku，由 Claude Code 解析成各家族目前的最新版，
+  // 模型升級時不必改這裡。effort 透過 `provider/model#variant` 指定（opencode 內建 variant，不需 provider 覆寫）。
+  //   heavy  (SA/SD/reviewer/team-lead/architect) → opus   high （最高）
+  //   model  (預設 implementation agents / uiux)  → sonnet high （其次）
+  //   small  (verifier / tests / docs / title)    → haiku  high （最低）
+  claude: Object.freeze({
+    model: "claude-agent/sonnet",
+    model_variant: "high",
+    small_model: "claude-agent/haiku",
+    small_variant: "high",
+    heavy_model: "claude-agent/opus",
     heavy_variant: "high",
   }),
 });
@@ -72,7 +85,14 @@ const HEAVY_AGENTS = [
   "team-lead",
   "architect",
 ];
-const ALL_OVERRIDDEN_AGENTS = [...HEAVY_AGENTS, "verifier"];
+// A subagent without its own model inherits the parent session's model (so work
+// dispatched by team-lead would run on the heavy model). Every agent is therefore
+// pinned explicitly to one of three tiers.
+// Mid tier: the profile's default `model`.
+const MID_AGENTS = ["uiux", "frontend-dev", "backend-dev"];
+// Small tier: the profile's `small_model`.
+const SMALL_AGENTS = ["verifier", "test-engineer", "tech-writer"];
+const ALL_OVERRIDDEN_AGENTS = [...HEAVY_AGENTS, ...MID_AGENTS, ...SMALL_AGENTS];
 
 function normalizeProfileValue(value) {
   return typeof value === "string" ? value.trim() : "";
@@ -115,15 +135,11 @@ export default function resolveProfile(options = {}) {
   return {
     model,
     small_model: smallModel,
-    agent_overrides: {
-      "design-evidence": heavyModel,
-      "business-analyst": heavyModel,
-      "system-designer": heavyModel,
-      verifier: smallModel,
-      "code-reviewer": heavyModel,
-      "team-lead": heavyModel,
-      architect: heavyModel,
-    },
+    agent_overrides: Object.fromEntries([
+      ...HEAVY_AGENTS.map((name) => [name, heavyModel]),
+      ...MID_AGENTS.map((name) => [name, model]),
+      ...SMALL_AGENTS.map((name) => [name, smallModel]),
+    ]),
   };
 }
 

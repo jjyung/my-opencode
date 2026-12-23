@@ -63,6 +63,7 @@ npm link    # 將 bin/moc 註冊到 PATH，讓 moc 指令全域可用
 moc               # 預設 opencode profile
 moc openai        # 切到 OpenAI profile
 moc copilot       # 切到 Copilot profile
+moc claude        # 切到 Claude Code（claude-agent）profile
 moc --help        # 透明轉發到 opencode --help
 ```
 
@@ -79,27 +80,41 @@ npx my-opencode help    # 顯示說明
 
 內建 `provider-profile` plugin / resolver，主要透過 `moc` 切換整套模型配置。
 
-支援值：`opencode`（預設）、`openai`、`copilot`、`anthropic`
+支援值：`opencode`（預設）、`openai`、`copilot`、`anthropic`、`claude`
 
 | Profile | Primary / heavy | Small / verifier |
 |---------|------------------|------------------|
 | `opencode` | model：`opencode-go/gpt-6-luna#max`；heavy：`opencode-go/claude-haiku-5-5#max` | `opencode-go/deepseek-v4.1-flash#max` |
 | `openai` | heavy：`openai/gpt-6.2-sol#medium`；model：`openai/gpt-6.2-sol#low` | `openai/gpt-6.1-terra#medium` |
-| `copilot` | heavy：`github-copilot/gpt-6.1-sol#medium`；model：`github-copilot/claude-haiku-5.5#xhigh` | `github-copilot/gpt-6-luna#max` |
-| `anthropic` | heavy：`anthropic/claude-sonnet-5-5#high`；default：`anthropic/claude-haiku-5-5#max` | `anthropic/claude-haiku-5-5#high` |
+| `copilot` | heavy：`github-copilot/gpt-6.2-sol#medium`；model：`github-copilot/claude-haiku-5.5#xhigh` | `github-copilot/gpt-6-luna#max` |
+| `anthropic` | heavy：`anthropic/claude-sonnet-5-6#high`；default：`anthropic/claude-haiku-5-5#max` | `anthropic/claude-haiku-5-5#high` |
+| `claude` | heavy：`claude-agent/opus#high`；model：`claude-agent/sonnet#high` | `claude-agent/haiku#high` |
 
 > 💡 `anthropic` profile 以 `#variant` 指定 effort（opencode 的 `provider/model#variant` 語法）：
-> heavy agents（SA / SD / reviewer / team-lead / architect）用 `sonnet-5-5#high`（最高）；
-> 其餘 implementation agents 預設 `haiku-5-5#max`（其次）；verifier 與 title 用 `haiku-5-5#high`（最低）。
+> heavy agents（SA / SD / reviewer / team-lead / architect）用 `sonnet-5-6#high`（最高）；
+> 其餘 implementation agents 預設 `haiku-5-5#max`（其次）；verifier / test-engineer / tech-writer 與 title 用 `haiku-5-5#high`（最低）。
 >
-> 💡 `opencode` profile 全部使用 `max` effort：預設 implementation agents 用 `gpt-6-luna#max`；heavy agents（SA / SD / reviewer / team-lead / architect）用 `claude-haiku-5-5#max`；verifier 與 title 用 `deepseek-v4.1-flash#max`（最輕量）。
+> 💡 `opencode` profile 全部使用 `max` effort：預設 implementation agents 用 `gpt-6-luna#max`；heavy agents（SA / SD / reviewer / team-lead / architect）用 `claude-haiku-5-5#max`；verifier / test-engineer / tech-writer 與 title 用 `deepseek-v4.1-flash#max`（最輕量）。
 > `deepseek-v4.1-flash` 的 effort 可在 opencode 內用 `variant_cycle` 快捷鍵循環切換（low / high / max）。
 >
 > 💡 `openai` profile 以 `#variant` 指定 effort：heavy agents（SA / SD / reviewer / team-lead / architect）用 `gpt-6.2-sol#medium`（最高）；
-> 其餘 implementation agents 預設 `gpt-6.2-sol#low`（其次）；verifier 與 title 用 `gpt-6.1-terra#medium`（最低）。
+> 其餘 implementation agents 預設 `gpt-6.2-sol#low`（其次）；verifier / test-engineer / tech-writer 與 title 用 `gpt-6.1-terra#medium`（最低）。
 >
-> 💡 `copilot` profile 以 `#variant` 指定 effort：heavy agents（SA / SD / reviewer / team-lead / architect）用 `gpt-6.1-sol#medium`（最高）；
-> 其餘 implementation agents 預設 `claude-haiku-5.5#xhigh`（其次）；verifier 與 title 用 `gpt-6-luna#max`（最低）。
+> 💡 `copilot` profile 以 `#variant` 指定 effort：heavy agents（SA / SD / reviewer / team-lead / architect）用 `gpt-6.2-sol#medium`（最高）；
+> 其餘 implementation agents 預設 `claude-haiku-5.5#xhigh`（其次）；verifier / test-engineer / tech-writer 與 title 用 `gpt-6-luna#max`（最低）。
+>
+> 💡 `claude` profile 走 `claude-agent` provider（Claude Code），三層用別名 `opus` / `sonnet` / `haiku`，以 `#variant` 指定 effort：
+> heavy agents（SA / SD / reviewer / team-lead / architect）用 `opus#high`（最高）；
+> 其餘 implementation agents 預設 `sonnet#high`（其次）；verifier / test-engineer / tech-writer 與 title 用 `haiku#high`（最低）。
+> 別名由 Claude Code 解析成各家族目前的最新版（2026-12 為 Opus 5.5 / Sonnet 5.5 / Haiku 5.5），模型升級時不必改 repo。
+>
+> 💡 plugin 把 12 個 agent 明確釘在三個層級。沒設定模型的 subagent 會繼承父 session 的模型，由 `team-lead` 派工時就會跟著用 heavy，所以必須明確釘住：
+>
+> - heavy：`design-evidence`、`business-analyst`、`system-designer`、`code-reviewer`、`team-lead`、`architect`
+> - 中階（各 profile 的 `model`）：`uiux`、`frontend-dev`、`backend-dev`
+> - 小階（各 profile 的 `small_model`）：`verifier`、`test-engineer`、`tech-writer`
+>
+> 分層只在透過 `moc` 啟動時生效。直接執行 `opencode` 時改用 `opencode.json` 的靜態設定：`team-lead`、`frontend-dev`、`backend-dev`、`test-engineer`、`tech-writer` 沒有設定模型，沿用目前 session 的模型；其餘用靜態後備 `opencode-go/deepseek-v4.1-flash`。
 
 ```bash
 # 預設 profile（opencode）
@@ -111,12 +126,15 @@ moc openai
 # 切到 Anthropic
 moc anthropic
 
+# 切到 Claude Code（claude-agent）
+moc claude
+
 # 轉發額外參數
 moc openai --list-agents
 ```
 
 `moc` 會在目前工作目錄尋找 `.opencode/plugins/provider-profile.mjs` 與 `.opencode/opencode.json`。
-對 `opencode` / `openai` / `copilot` / `anthropic` 這四個 profile，會把產生出的 `OPENCODE_CONFIG_CONTENT` 快取到 `.opencode/cache/provider-profile/`；只要 profile、plugin mtime、config mtime 都沒變，就直接重用快取，不再重新跑 Node。若 plugin 缺失，則會警告並回退為 plain `opencode`。
+對 `opencode` / `openai` / `copilot` / `anthropic` / `claude` 這五個 profile，會把產生出的 `OPENCODE_CONFIG_CONTENT` 快取到 `.opencode/cache/provider-profile/`；只要 profile、plugin mtime、config mtime 都沒變，就直接重用快取，不再重新跑 Node。若 plugin 缺失，則會警告並回退為 plain `opencode`。
 
 若你直接用 repo 內的 `bin/moc`，仍會走既有 POSIX shell launcher；透過 npm 安裝、`npm link`、`npx` 取得的 `moc` 則會走跨平台的 `bin/moc.js`。
 
@@ -142,15 +160,17 @@ opencode
 
 ## Evidence-First Development
 
-新功能依序經過 Design Evidence、SA、SD、Frontend/Backend slices、Review 與 Verify：
+新功能依序經過 Design Evidence、SA、SD、Frontend/Backend slices、Review、Verify 與 UI/UX Review：
 
 ```text
 Design Evidence → Business Requirements → Technical Design
                                       ├→ Frontend slice
                                       └→ Backend slice
                                                ↓
-                                      Review → QA / Verify
+                                      Review → QA / Verify → UI/UX Review
 ```
+
+`verifier` 只驗功能面（對契約判 pass／fail）；與設計的差距、響應式品質、互動與無障礙細節交給 `uiux`，產出 `UX-*`（必修／延後／範圍外）。兩者互不簽收，必修範圍由需求方確認。
 
 可用的專用 commands：
 
@@ -160,7 +180,8 @@ Design Evidence → Business Requirements → Technical Design
 /technical-design   # 建立 SD technical/frontend/backend contracts
 /frontend           # 實作 frontend slice
 /backend            # 實作 backend slice
-/verify             # 執行四層 QA 與機械驗證
+/verify             # 執行四層功能 QA 與機械驗證
+/uiux               # 比對設計差距，產出 uiux-review.md（UX-*）
 ```
 
 每個 feature 的持久文件位於 `docs/specs/<feature>/`，使用 `EVID-*`、`BR-*`、`API-*`、`DATA-*`、`AC-*`、`VER-*` 互相追蹤。Screenshot-only 或 wireframe-only 輸入必須標成 `prototype`，不可直接視為 implementation-ready。
@@ -275,6 +296,7 @@ my-opencode/
 │   ├── backend-dev.md       # Backend slice 實作
 │   ├── verifier.md          # 驗證 agent（唯讀+Bash）
 │   ├── code-reviewer.md     # 程式碼審查 agent（唯讀）
+│   ├── uiux.md              # UI/UX 設計差距審查 agent（唯讀＋審查報告）
 │   ├── test-engineer.md     # 測試工程師 agent（讀寫）
 │   ├── tech-writer.md       # 技術文件 agent（讀寫）
 │   └── team-lead.md         # 技術主管 agent（多 agent 交響樂指揮）
@@ -305,13 +327,13 @@ my-opencode/
 - [x] skill: adr（架構決策記錄，Michael Nygard 輕量格式）
 - [x] skill: dev-flow（開發流程，含 evidence → SA → SD → role contracts → code → verify）
 - [x] skill: design-evidence（設計輸入、信心與 traceability）
-- [x] agents: design-evidence, business-analyst, system-designer, frontend-dev, backend-dev, verifier, code-reviewer, test-engineer, team-lead, architect
+- [x] agents: design-evidence, business-analyst, system-designer, frontend-dev, backend-dev, verifier, code-reviewer, uiux, test-engineer, team-lead, architect
 - [x] skill: pr-review（PR 審查，含 5 維度分析 + 安全檢查表）
 - [x] skill: test-gen（測試生成，含框架偵測 + 多語言測試模式）
 - [x] skill: orchestrate（多 agent 編排）
 - [x] skill: docs-gen（文件生成，含多語言註解風格 + ADR/CHANGELOG 範本）
 - [x] agent: tech-writer
-- [x] opencode.json 整合設定（含 11 個 agent + 11 個 command）
+- [x] opencode.json 整合設定（含 12 個 agent + 12 個 command）
 - [x] CONTRIBUTING.md / LICENSE / plugins / templates
 - [ ] 自我驗證：用本工具跑自己的開發流程
 

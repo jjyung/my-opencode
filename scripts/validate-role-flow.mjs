@@ -23,6 +23,7 @@ const expectedAgents = [
   "backend-dev",
   "verifier",
   "code-reviewer",
+  "uiux",
   "test-engineer",
   "tech-writer",
   "architect",
@@ -40,6 +41,7 @@ const expectedCommands = [
   "orchestrate",
   "adr",
   "verify",
+  "uiux",
 ];
 
 expect(config.default_agent === "team-lead", "default_agent must be team-lead");
@@ -71,6 +73,20 @@ const devFlow = read("skills/dev-flow/SKILL.md");
 for (const term of ["Business Requirements", "Technical Design", "frontend-contract.md", "backend-contract.md", "traceability.md", "VER-"]) {
   expect(devFlow.includes(term), `dev-flow skill missing term: ${term}`);
 }
+// verifier (functional) and uiux (design fidelity / polish) must reference each other consistently.
+const uiuxWiring = {
+  "skills/dev-flow/SKILL.md": ["uiux", "uiux-review.md", "UX-"],
+  "skills/orchestrate/SKILL.md": ["uiux", "UX-"],
+  "agents/team-lead.md": ["uiux", "uiux-review.md"],
+  "agents/verifier.md": ["uiux"],
+  "agents/uiux.md": ["verifier", "UX-", "uiux-review.md"],
+};
+for (const [file, terms] of Object.entries(uiuxWiring)) {
+  const text = read(file);
+  for (const term of terms) {
+    expect(text.includes(term), `${file} missing term: ${term}`);
+  }
+}
 
 const plugin = spawnSync(process.execPath, [path.join(root, "plugins/provider-profile.mjs")], {
   cwd: root,
@@ -84,6 +100,7 @@ if (plugin.status === 0) {
     expect(output.agent?.[agent]?.model === "openai/gpt-6.2-sol#medium", `openai heavy model missing for ${agent}`);
   }
   expect(output.agent?.verifier?.model === "openai/gpt-6.1-terra#medium", "openai verifier model mismatch");
+  expect(output.agent?.uiux?.model === "openai/gpt-6.2-sol#low", "openai mid-tier model missing for uiux");
 }
 
 if (process.exitCode) process.exit(process.exitCode);

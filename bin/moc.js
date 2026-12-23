@@ -5,8 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 
-const knownProfiles = new Set(['opencode', 'openai', 'copilot', 'anthropic']);
-const knownProfilesText = 'opencode openai copilot anthropic';
+const knownProfiles = new Set(['opencode', 'openai', 'copilot', 'anthropic', 'claude']);
+const knownProfilesText = 'opencode openai copilot anthropic claude';
 const signalExitCodes = {
   SIGHUP: 1,
   SIGINT: 2,

@@ -29,12 +29,18 @@ const EXPECTED = {
   copilot: {
     model: "github-copilot/claude-haiku-5.5#xhigh",
     small_model: "github-copilot/gpt-6-luna#max",
-    heavy_model: "github-copilot/gpt-6.1-sol#medium",
+    heavy_model: "github-copilot/gpt-6.2-sol#medium",
   },
   anthropic: {
     model: "anthropic/claude-haiku-5-5#max",
     small_model: "anthropic/claude-haiku-5-5#high",
-    heavy_model: "anthropic/claude-sonnet-5-5#high",
+    heavy_model: "anthropic/claude-sonnet-5-6#high",
+  },
+  // claude-agent (Claude Code): aliases resolve to the newest model of each family.
+  claude: {
+    model: "claude-agent/sonnet#high",
+    small_model: "claude-agent/haiku#high",
+    heavy_model: "claude-agent/opus#high",
   },
 };
 
@@ -46,6 +52,16 @@ const HEAVY_AGENTS = [
   "team-lead",
   "architect",
 ];
+
+// Mid tier: pinned to the profile's default `model` (a subagent without its own
+// model inherits the parent session's model, so it must be pinned explicitly).
+const MID_AGENTS = ["uiux", "frontend-dev", "backend-dev"];
+
+// Small tier: pinned to the profile's `small_model`.
+const SMALL_AGENTS = ["verifier", "test-engineer", "tech-writer"];
+
+// Every agent the plugin pins (12), sorted for deepEqual against Object.keys().
+const ALL_AGENTS = [...HEAVY_AGENTS, ...MID_AGENTS, ...SMALL_AGENTS].sort();
 
 // ── Env isolation ───────────────────────────────────────────────────────────
 
@@ -97,6 +113,12 @@ describe("T-1 profile selection priority (pickProfile)", () => {
     const resolved = resolveProfile({ profile: "  openai  " });
     assert.equal(resolved.model, EXPECTED.openai.model);
   });
+
+  test("T-1.5 env var claude selects the claude profile", () => {
+    process.env[ENV_KEY] = "claude";
+    const resolved = resolveProfile();
+    assert.equal(resolved.model, EXPECTED.claude.model);
+  });
 });
 
 // ── T-2: Model mapping per profile ──────────────────────────────────────────
@@ -126,18 +148,47 @@ describe("T-3 agent_overrides mapping", () => {
       }
     });
 
-    test(`T-3.2 ${profile}: verifier uses small_model`, () => {
+    test(`T-3.2 ${profile}: small-tier agents use small_model (not heavy_model, not model)`, () => {
       const resolved = resolveProfile({ profile });
-      assert.equal(resolved.agent_overrides.verifier, EXPECTED[profile].small_model);
+      const config = buildProfileConfig({ profile });
+      for (const agent of SMALL_AGENTS) {
+        assert.equal(resolved.agent_overrides[agent], EXPECTED[profile].small_model, `${agent} should use small_model`);
+        assert.equal(config.agent[agent].model, EXPECTED[profile].small_model, `${agent} config should use small_model`);
+        assert.notEqual(resolved.agent_overrides[agent], EXPECTED[profile].heavy_model, `${agent} must not use heavy_model`);
+        assert.notEqual(resolved.agent_overrides[agent], EXPECTED[profile].model, `${agent} must not use model`);
+      }
+    });
+
+    test(`T-3.6 ${profile}: mid-tier agents use model (not heavy_model, not small_model)`, () => {
+      const resolved = resolveProfile({ profile });
+      const config = buildProfileConfig({ profile });
+      for (const agent of MID_AGENTS) {
+        assert.equal(resolved.agent_overrides[agent], EXPECTED[profile].model, `${agent} should use model`);
+        assert.equal(config.agent[agent].model, EXPECTED[profile].model, `${agent} config should use model`);
+        assert.notEqual(resolved.agent_overrides[agent], EXPECTED[profile].heavy_model, `${agent} must not use heavy_model`);
+        assert.notEqual(resolved.agent_overrides[agent], EXPECTED[profile].small_model, `${agent} must not use small_model`);
+      }
+    });
+
+    test(`T-3.8 ${profile}: agent_overrides and buildProfileConfig cover exactly the pinned agents and agree`, () => {
+      const resolved = resolveProfile({ profile });
+      const config = buildProfileConfig({ profile });
+      assert.deepEqual(Object.keys(resolved.agent_overrides).sort(), ALL_AGENTS);
+      assert.deepEqual(Object.keys(config.agent).sort(), ALL_AGENTS);
+      for (const agent of ALL_AGENTS) {
+        const ref = config.agent[agent].model;
+        assert.equal(ref, resolved.agent_overrides[agent], `${agent}: config and overrides must match`);
+        assert.match(ref, /^[^/\s]+\/\S+$/, `${agent}: expected a provider/model ref, got ${ref}`);
+      }
     });
   }
 });
 
 describe("T-3 anthropic tiers", () => {
-  test("T-3.3 anthropic: heavy agents = sonnet-5-5#high (highest tier)", () => {
+  test("T-3.3 anthropic: heavy agents = sonnet-5-6#high (highest tier)", () => {
     const resolved = resolveProfile({ profile: "anthropic" });
     for (const agent of HEAVY_AGENTS) {
-      assert.equal(resolved.agent_overrides[agent], "anthropic/claude-sonnet-5-5#high", agent);
+      assert.equal(resolved.agent_overrides[agent], "anthropic/claude-sonnet-5-6#high", agent);
     }
   });
 
@@ -147,55 +198,48 @@ describe("T-3 anthropic tiers", () => {
   });
 });
 
+describe("T-3 claude tiers", () => {
+  test("T-3.7 claude: heavy = opus#high, model and mid-tier agents = sonnet#high, small-tier agents = haiku#high (three distinct tiers)", () => {
+    const resolved = resolveProfile({ profile: "claude" });
+    for (const agent of HEAVY_AGENTS) {
+      assert.equal(resolved.agent_overrides[agent], "claude-agent/opus#high", agent);
+    }
+    assert.equal(resolved.model, "claude-agent/sonnet#high");
+    for (const agent of MID_AGENTS) {
+      assert.equal(resolved.agent_overrides[agent], "claude-agent/sonnet#high", agent);
+    }
+    for (const agent of SMALL_AGENTS) {
+      assert.equal(resolved.agent_overrides[agent], "claude-agent/haiku#high", agent);
+    }
+    assert.equal(new Set([resolved.agent_overrides["team-lead"], resolved.model, resolved.small_model]).size, 3);
+  });
+});
+
 // ── T-4: buildProfileConfig output shape ────────────────────────────────────
 
 describe("T-4 buildProfileConfig output shape", () => {
-  test("T-4.1 opencode has provider.opencode-go deepseek-v4.1-flash and 7 overridden agents", () => {
+  test("T-4.1 opencode has provider.opencode-go deepseek-v4.1-flash and 12 overridden agents", () => {
     const config = buildProfileConfig({ profile: "opencode" });
     assert.equal(config.model, EXPECTED.opencode.model);
     assert.equal(config.model, "opencode-go/gpt-6-luna#max");
     assert.ok(config.provider["opencode-go"].models["deepseek-v4.1-flash"]);
-    assert.deepEqual(Object.keys(config.agent).sort(), [
-      "architect",
-      "business-analyst",
-      "code-reviewer",
-      "design-evidence",
-      "system-designer",
-      "team-lead",
-      "verifier",
-    ]);
+    assert.deepEqual(Object.keys(config.agent).sort(), ALL_AGENTS);
   });
 
-  test("T-4.3 openai has no provider key; model/small_model carry #variant; 7 overridden agents", () => {
+  test("T-4.3 openai has no provider key; model/small_model carry #variant; 12 overridden agents", () => {
     const config = buildProfileConfig({ profile: "openai" });
     assert.equal("provider" in config, false);
     assert.equal(config.model, "openai/gpt-6.2-sol#low");
     assert.equal(config.small_model, "openai/gpt-6.1-terra#medium");
-    assert.deepEqual(Object.keys(config.agent).sort(), [
-      "architect",
-      "business-analyst",
-      "code-reviewer",
-      "design-evidence",
-      "system-designer",
-      "team-lead",
-      "verifier",
-    ]);
+    assert.deepEqual(Object.keys(config.agent).sort(), ALL_AGENTS);
   });
 
-  test("T-4.4 copilot has no provider key; model/small_model carry #variant; 7 overridden agents", () => {
+  test("T-4.4 copilot has no provider key; model/small_model carry #variant; 12 overridden agents", () => {
     const config = buildProfileConfig({ profile: "copilot" });
     assert.equal("provider" in config, false);
     assert.equal(config.model, "github-copilot/claude-haiku-5.5#xhigh");
     assert.equal(config.small_model, "github-copilot/gpt-6-luna#max");
-    assert.deepEqual(Object.keys(config.agent).sort(), [
-      "architect",
-      "business-analyst",
-      "code-reviewer",
-      "design-evidence",
-      "system-designer",
-      "team-lead",
-      "verifier",
-    ]);
+    assert.deepEqual(Object.keys(config.agent).sort(), ALL_AGENTS);
   });
 
   test("T-4.6 opencode provider block does not override gpt-6-luna / claude-haiku-5-5", () => {
@@ -204,20 +248,20 @@ describe("T-4 buildProfileConfig output shape", () => {
     assert.equal("claude-haiku-5-5" in config.provider["opencode-go"].models, false);
   });
 
-  test("T-4.5 anthropic has no provider key; model/small_model carry #variant; 7 overridden agents", () => {
+  test("T-4.5 anthropic has no provider key; model/small_model carry #variant; 12 overridden agents", () => {
     const config = buildProfileConfig({ profile: "anthropic" });
     assert.equal("provider" in config, false);
     assert.equal(config.model, "anthropic/claude-haiku-5-5#max");
     assert.equal(config.small_model, "anthropic/claude-haiku-5-5#high");
-    assert.deepEqual(Object.keys(config.agent).sort(), [
-      "architect",
-      "business-analyst",
-      "code-reviewer",
-      "design-evidence",
-      "system-designer",
-      "team-lead",
-      "verifier",
-    ]);
+    assert.deepEqual(Object.keys(config.agent).sort(), ALL_AGENTS);
+  });
+
+  test("T-4.7 claude has no provider key; model/small_model carry #variant; 12 overridden agents", () => {
+    const config = buildProfileConfig({ profile: "claude" });
+    assert.equal("provider" in config, false);
+    assert.equal(config.model, "claude-agent/sonnet#high");
+    assert.equal(config.small_model, "claude-agent/haiku#high");
+    assert.deepEqual(Object.keys(config.agent).sort(), ALL_AGENTS);
   });
 });
 
@@ -236,12 +280,14 @@ describe("T-5 reasoning effort variants", () => {
     assert.equal(JSON.stringify(config).includes("gpt-5.6"), false);
   });
 
-  test("T-5.3 copilot model = claude-haiku-5.5#xhigh, heavy = gpt-6.1-sol#medium, small = gpt-6-luna#max", () => {
+  test("T-5.3 copilot model = claude-haiku-5.5#xhigh, heavy = gpt-6.2-sol#medium, small = gpt-6-luna#max", () => {
     const resolved = resolveProfile({ profile: "copilot" });
     assert.equal(resolved.model, "github-copilot/claude-haiku-5.5#xhigh");
     assert.equal(resolved.small_model, "github-copilot/gpt-6-luna#max");
-    assert.equal(resolved.agent_overrides["team-lead"], "github-copilot/gpt-6.1-sol#medium");
-    assert.equal(JSON.stringify(buildProfileConfig({ profile: "copilot" })).includes("gpt-5.6"), false);
+    assert.equal(resolved.agent_overrides["team-lead"], "github-copilot/gpt-6.2-sol#medium");
+    const serialized = JSON.stringify(buildProfileConfig({ profile: "copilot" }));
+    assert.equal(serialized.includes("gpt-5.6"), false);
+    assert.equal(serialized.includes("gpt-6.1-sol"), false);
   });
 
   test("T-5.5 opencode deepseek-v4.1-flash variants = low/high/max with reasoningEffort", () => {
@@ -273,6 +319,15 @@ describe("T-5 reasoning effort variants", () => {
     assert.equal(config.agent["team-lead"].model, "opencode-go/claude-haiku-5-5#max");
     assert.equal(JSON.stringify(config).includes("deepseek-v4-flash"), false);
   });
+
+  test("T-5.10 claude refs all use the claude-agent provider with alias ids (no anthropic/ provider, no pinned version ids)", () => {
+    const config = buildProfileConfig({ profile: "claude" });
+    const refs = [config.model, config.small_model, ...Object.values(config.agent).map((agent) => agent.model)];
+    assert.equal(refs.length, 2 + ALL_AGENTS.length); // model + small_model + one per pinned agent
+    for (const ref of refs) {
+      assert.match(ref, /^claude-agent\/(opus|sonnet|haiku)#high$/, ref);
+    }
+  });
 });
 
 // ── T-6: Error handling ─────────────────────────────────────────────────────
@@ -281,7 +336,7 @@ describe("T-6 error handling", () => {
   test("T-6.1 unknown profile throws with supported list", () => {
     assert.throws(
       () => resolveProfile({ profile: "bogus" }),
-      /Unknown provider profile "bogus"\. Must be one of: opencode, openai, copilot, anthropic/,
+      /Unknown provider profile "bogus"\. Must be one of: opencode, openai, copilot, anthropic, claude/,
     );
   });
 });

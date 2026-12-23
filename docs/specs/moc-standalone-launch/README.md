@@ -29,6 +29,7 @@
 | L-1.1 | 暫存目錄含 profile plugin 與 config | `sh bin/moc anthropic run hi` | 假 opencode 的 argv = `--standalone run hi`；`OPENCODE_PROVIDER_PROFILE` = `anthropic`；`OPENCODE_CONFIG_CONTENT` 非空 |
 | L-1.2 | 同上 | `sh bin/moc`（無參數） | 假 opencode argv 第一個為 `--standalone`；profile = `opencode` |
 | L-1.3 | 同上 | `sh bin/moc openai run "x" --standalone` | argv 不重複，`--standalone` 只出現一次 |
+| L-1.4 | 同上 | `sh bin/moc claude run hi` | 假 opencode 的 argv = `--standalone run hi`；`OPENCODE_PROVIDER_PROFILE` = `claude`；`OPENCODE_CONFIG_CONTENT` 非空 |
 
 ### L-2：passthrough 不加 `--standalone`（sh launcher）
 
@@ -41,6 +42,7 @@
 | ID | GIVEN | WHEN | THEN |
 |----|-------|------|------|
 | L-3.1 | 同上 | `sh bin/moc print-config anthropic` | stdout 為 JSON 並含 `anthropic/claude-haiku-5-5#max`；假 opencode 未被呼叫 |
+| L-3.2 | 同上 | `sh bin/moc print-config claude` | stdout 為 JSON 並含 `claude-agent/sonnet#high`；假 opencode 未被呼叫 |
 
 ### L-4：同上行為於 Node launcher（`bin/moc.js`）
 
@@ -51,6 +53,17 @@
 | L-4.3 | 同 L-1.3 | `node bin/moc.js openai run "x" --standalone` | argv 不重複 |
 | L-4.4 | 同 L-2.1 | `node bin/moc.js --version` | argv = `--version`；無 profile env |
 | L-4.5 | 同 L-3.1 | `node bin/moc.js print-config anthropic` | stdout 為 JSON；假 opencode 未被呼叫 |
+| L-4.6 | 同 L-1.4 | `node bin/moc.js claude run hi` | argv = `--standalone run hi`；profile = `claude`；config 環境變數非空 |
+| L-4.7 | 同 L-3.2 | `node bin/moc.js print-config claude` | stdout 為 JSON 並含 `claude-agent/sonnet#high`；假 opencode 未被呼叫 |
+
+### L-5：已知 profile 清單與 plugin 同步（drift 守衛）
+
+支援的 profile 名稱同時寫在 `plugins/provider-profile.mjs`、`bin/moc`、`bin/moc.js` 三處。新增或移除 profile 時漏改其中一處，會讓 `moc <profile>` 被拒絕，或讓 plugin 拋錯。守衛比對的是行為，不是原始碼：把 launcher 對未知 profile 的錯誤訊息，與 plugin 自己對未知 profile 的錯誤訊息，各自解析出 profile 集合後比較。
+
+| ID | GIVEN | WHEN | THEN |
+|----|-------|------|------|
+| L-5.1 | 同上 | `sh bin/moc print-config bogus` | exit 1；stderr 含 `unknown profile 'bogus'`；`Must be one of:` 之後的 profile 集合，等於 plugin 對 `resolveProfile({ profile: "bogus" })` 回報的集合；假 opencode 未被呼叫 |
+| L-5.2 | 同 L-5.1 | `node bin/moc.js print-config bogus` | 同 L-5.1 |
 
 ## Out of Scope（明確排除）
 
@@ -65,3 +78,7 @@
 npm test
 # 等價於 node --test test/*.test.mjs
 ```
+
+## 新增紀錄
+
+- **2026-12-22**：新增 `claude` profile（見 `docs/specs/claude-profile-model-refresh/README.md`）。新增案例：L-1.4、L-3.2、L-4.6、L-4.7，以及 drift 守衛 L-5.1、L-5.2。

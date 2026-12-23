@@ -6,6 +6,8 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
+import resolveProfile from "../plugins/provider-profile.mjs";
+
 // Spec: docs/specs/moc-standalone-launch/README.md
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -112,6 +114,14 @@ describe("L-1 sh launcher: profile launch adds --standalone", { skip: isWindows 
     assert.equal(argv.filter((a) => a === "--standalone").length, 1);
     assert.deepEqual(argv, ["run", "x", "--standalone"]);
   });
+
+  test("L-1.4 moc claude run hi → --standalone run hi with claude profile + config env", () => {
+    const res = runMoc("sh", ["claude", "run", "hi"]);
+    assert.equal(res.status, 0, res.stderr);
+    assert.deepEqual(readArgv(), ["--standalone", "run", "hi"]);
+    assert.equal(readProfileEnv(), "claude");
+    assert.equal(readConfigEnv(), "set");
+  });
 });
 
 describe("L-2 sh launcher: passthrough does not add --standalone", { skip: isWindows }, () => {
@@ -129,6 +139,13 @@ describe("L-3 sh launcher: print-config does not launch opencode", { skip: isWin
     const res = runMoc("sh", ["print-config", "anthropic"]);
     assert.equal(res.status, 0, res.stderr);
     assert.ok(res.stdout.includes("anthropic/claude-haiku-5-5#max"));
+    assert.equal(opencodeWasCalled(), false);
+  });
+
+  test("L-3.2 moc print-config claude → JSON on stdout, opencode not called", () => {
+    const res = runMoc("sh", ["print-config", "claude"]);
+    assert.equal(res.status, 0, res.stderr);
+    assert.ok(res.stdout.includes("claude-agent/sonnet#high"));
     assert.equal(opencodeWasCalled(), false);
   });
 });
@@ -168,6 +185,55 @@ describe("L-4 node launcher (bin/moc.js): same behavior as sh", () => {
     const res = runMoc("node", ["print-config", "anthropic"]);
     assert.equal(res.status, 0, res.stderr);
     assert.ok(res.stdout.includes("anthropic/claude-haiku-5-5#max"));
+    assert.equal(opencodeWasCalled(), false);
+  });
+
+  test("L-4.6 moc.js claude run hi → --standalone run hi with claude profile + config env", () => {
+    const res = runMoc("node", ["claude", "run", "hi"]);
+    assert.equal(res.status, 0, res.stderr);
+    assert.deepEqual(readArgv(), ["--standalone", "run", "hi"]);
+    assert.equal(readProfileEnv(), "claude");
+    assert.equal(readConfigEnv(), "set");
+  });
+
+  test("L-4.7 moc.js print-config claude → JSON on stdout, opencode not called", () => {
+    const res = runMoc("node", ["print-config", "claude"]);
+    assert.equal(res.status, 0, res.stderr);
+    assert.ok(res.stdout.includes("claude-agent/sonnet#high"));
+    assert.equal(opencodeWasCalled(), false);
+  });
+});
+
+// ── L-5: launcher profile lists stay in sync with the plugin ────────────────
+
+// The plugin's own error message is the source of truth for the supported profiles.
+function pluginProfiles() {
+  try {
+    resolveProfile({ profile: "bogus" });
+  } catch (error) {
+    return error.message.split("Must be one of: ")[1].split(", ").sort();
+  }
+  return assert.fail("plugin accepted an unknown profile");
+}
+
+function launcherProfiles(stderr) {
+  return stderr.split("Must be one of: ")[1].trim().split(/\s+/).sort();
+}
+
+describe("L-5 launcher profile lists match the plugin", () => {
+  test("L-5.1 sh launcher: print-config bogus → exit 1, same profile set as the plugin", { skip: isWindows }, () => {
+    const res = runMoc("sh", ["print-config", "bogus"]);
+    assert.equal(res.status, 1, res.stdout);
+    assert.ok(res.stderr.includes("unknown profile 'bogus'"), res.stderr);
+    assert.deepEqual(launcherProfiles(res.stderr), pluginProfiles());
+    assert.equal(opencodeWasCalled(), false);
+  });
+
+  test("L-5.2 node launcher: print-config bogus → exit 1, same profile set as the plugin", () => {
+    const res = runMoc("node", ["print-config", "bogus"]);
+    assert.equal(res.status, 1, res.stdout);
+    assert.ok(res.stderr.includes("unknown profile 'bogus'"), res.stderr);
+    assert.deepEqual(launcherProfiles(res.stderr), pluginProfiles());
     assert.equal(opencodeWasCalled(), false);
   });
 });

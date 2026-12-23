@@ -103,6 +103,7 @@ model: sonnet # 或 opus, haiku, inherit
 | architect | `docs/adr/` | 寫 ADR |
 | verifier | 不寫入 | 唯讀 + bash 執行測試 |
 | code-reviewer | 不寫入 | 唯讀審查 |
+| uiux | `docs/specs/<feature>/uiux-review.md` | 只寫審查報告，不改產品碼。write 與 edit 在 opencode 是同一個權限，無法只開 write，因此靠 prompt 約束（同 design-evidence） |
 
 **開放路線：**
 
@@ -215,13 +216,14 @@ model: sonnet # 或 opus, haiku, inherit
 **決定：** 將設計輸入、業務語意、技術契約、角色實作與驗證分成明確 owner。
 
 ```text
-Design Evidence → SA → SD → Frontend / Backend → Review → QA / Verify
+Design Evidence → SA → SD → Frontend / Backend → Review → QA / Verify → UI/UX Review
 ```
 
 - `design-evidence` 只記錄 observed / inferred / unknown，不做業務或 API 決策。
 - `business-analyst` 定義 actor、use case、business rule、state 與 acceptance intent。
 - `system-designer` 定義 system boundary、API、資料、安全與 operational constraints。
 - `frontend-dev` 與 `backend-dev` 從同一份 Technical Design 產生可平行 review 的 slices。
-- `verifier` 驗證 Business、Visual/Interaction、API/Data、Security/Operations 與 lint/typecheck/test/build。
+- `verifier` 只驗功能面：Business、UI Function（契約列出的狀態與互動是否正確）、API/Data、Security/Operations 與 lint/typecheck/test/build。
+- `uiux` 審設計細膩度：與核准設計的差距、響應式品質、互動細節與無障礙判斷，產出 `UX-*`（必修／延後／範圍外）。`verifier` 與 `uiux` 互不簽收，必修範圍由需求方確認（見 ADR-003）。
 
 每個 feature 使用 `EVID-*`、`BR-*`、`BUS-*`、`API-*`、`DATA-*`、`AC-*`、`VER-*` 互相追蹤。長期有效的 evidence、契約、traceability 與 verification report 放在 `docs/specs/<feature>/`。

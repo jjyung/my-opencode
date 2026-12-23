@@ -17,9 +17,11 @@
 
 Verify use cases, business rules, states, negative paths, duplicate/retry behavior, and acceptance intent.
 
-### 3. Visual / Interaction
+### 3. UI Function
 
-Verify approved design, state inventory, responsive behavior, keyboard/focus behavior, semantic structure, and accessibility.
+Verify that every UI action and state in the frontend contract works: loading, empty, error, success, disabled, permission denied, validation, retry, and duplicate submission. Verify that each action can be completed with the keyboard alone and that the project's own automated accessibility checks pass. Grade pass/fail against the contract only.
+
+Visual fidelity, responsive layout quality, interaction polish, and accessibility judgment belong to `uiux` (see "Handoff to UI/UX Review"). A visual defect that makes an action impossible (clipped, overlapped, unreachable) is functional and fails here.
 
 ### 4. API / Data
 
@@ -59,6 +61,10 @@ Return a structured report to `team-lead`. The orchestrator persists the final r
 
 PASS or NEEDS FIX
 ```
+
+## Handoff to UI/UX Review
+
+Visual and interaction fidelity is not graded in this phase. When `evidence-pack.md` exists and the verdict is PASS, record in the report: `Visual/interaction fidelity: delegated to uiux (docs/specs/<feature>/uiux-review.md)`. With no Design Evidence, record `not applicable`. `uiux` runs after this phase; its `UX-*` must-fix items re-enter the Fix Loop once the requirement owner confirms them.
 
 ## Fix Loop
 

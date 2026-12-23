@@ -25,7 +25,10 @@ Design Evidence ──► Business Requirements (SA) ──► Technical Design 
                               Sliced Implementation + Review + Tests
                                                         │
                                                         ▼
-                                      QA / Verification + Fix Loop
+                                      QA / Verification (functional)
+                                                        │
+                                                        ▼
+                                      UI/UX Review + Fix Loop
 ```
 
 ## Phase 0: Architecture (Optional)
@@ -81,15 +84,24 @@ Use `test-engineer` to generate missing unit, integration, contract, UI, permiss
 
 ## Phase 5: Review and Verification
 
-Run `code-reviewer` per slice, then `verifier` as the independent QA owner. Verification covers:
+Run `code-reviewer` per slice, then `verifier` as the independent QA owner for **functional** correctness: does it work, and is it correct against the approved contracts. Verification covers:
 
 1. Business: use cases, rules, states, and acceptance intent.
-2. Visual/Interaction: approved design, states, responsive behavior, keyboard/focus, and accessibility.
+2. UI function: every UI action and state in the frontend contract works (loading, empty, error, success, disabled, permission denied, validation, retry, duplicate submission), each action can be completed with the keyboard alone, and the project's own automated accessibility checks pass. Pass/fail against the contract only.
 3. API/Data: schemas, error behavior, persistence, query patterns, and contract tests.
 4. Security/Operations: authorization, scope, audit, performance, observability, and rollback.
 5. Lint, typecheck, tests, and build.
 
-The verifier returns `VER-*` results and blocked mappings. `team-lead` persists the final verification report in the feature artifact.
+The verifier returns `VER-*` results and blocked mappings. `team-lead` persists the final verification report in the feature artifact. A visual defect that makes an action impossible (clipped, overlapped, unreachable) is functional and fails here.
+
+### UI/UX Review
+
+When the feature has Design Evidence and functional verification passes, delegate `uiux` for the fine-grained side: does it match the approved design, and is it good to use.
+
+- `uiux` owns fidelity to the approved design (layout, spacing, typography, color, hierarchy, tokens), responsive layout quality, interaction polish (focus order and return, hover/active/loading feedback, motion), accessibility judgment (contrast, accessible-name quality, reading order, target size), and copy and state presentation.
+- It writes `docs/specs/<feature>/uiux-review.md` with `UX-*` gaps, each classified must-fix, defer, or out-of-scope. It never edits product code.
+- Neither `verifier` nor `uiux` signs off. The requirement owner confirms the must-fix list, `frontend-dev` fixes by `UX-*` ID, and `uiux` re-checks those IDs.
+- With no Design Evidence, record `UI/UX review: not applicable`.
 
 ## Traceability Gate
 
@@ -99,7 +111,7 @@ Maintain `traceability.md` with at least:
 UI action → EVID-* → BR-* / BUS-* → API-* / DATA-* → AC-* / VER-*
 ```
 
-An unmapped UI action, requirement, API, or verification item is a specification gap, not a reason to guess.
+An unmapped UI action, requirement, API, or verification item is a specification gap, not a reason to guess. Each `UX-*` gap cites the `EVID-*` and `AC-*` it deviates from.
 
 ## Fix Loop
 
@@ -110,7 +122,7 @@ If review or verification fails:
 3. Fix the implementation in a bounded slice.
 4. Re-run review and verification.
 
-Allow at most three fix attempts before reporting the blocker.
+Allow at most three fix attempts before reporting the blocker. `UX-*` must-fix items follow the same loop, keyed by ID, after the requirement owner confirms them.
 
 ## Artifact Summary
 
@@ -123,4 +135,5 @@ Allow at most three fix attempts before reporting the blocker.
 | Role contracts | `docs/specs/<feature>/frontend-contract.md`, `backend-contract.md` | system-designer | committed |
 | Traceability | `docs/specs/<feature>/traceability.md` | team-lead | committed |
 | Verification report | `docs/specs/<feature>/verification-report.md` | team-lead | committed |
+| UI/UX review | `docs/specs/<feature>/uiux-review.md` | uiux | committed |
 | Session handoff | `.handoffs/` | current agent | temporary |

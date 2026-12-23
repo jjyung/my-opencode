@@ -35,7 +35,8 @@ my-opencode/
 - `business-analyst`（SA）只定義 actor、use case、business rule、state 與 acceptance intent。
 - `system-designer`（SD）將業務能力轉成 API、資料、安全與運維契約。
 - `frontend-dev`／`backend-dev` 只實作已核准的角色契約，按 slice 交付。
-- `verifier` 負責 business、visual/interaction、API/data、security/operations 與機械檢查。
+- `verifier` 負責功能面驗證：business、UI function（契約列出的狀態與互動是否正確）、API/data、security/operations 與機械檢查。
+- `uiux` 負責設計細膩度審查：與核准設計的差距、響應式品質、互動細節與無障礙判斷；產出 `docs/specs/<feature>/uiux-review.md`（`UX-*`），不改產品碼，也不簽收。
 
 ### 新增 ADR
 

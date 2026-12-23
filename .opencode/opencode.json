@@ -1,7 +1,7 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "model": "opencode-go/deepseek-v4.1-flash",
-  "small_model": "opencode-go/deepseek-v4-flash",
+  "small_model": "opencode-go/deepseek-v4.1-flash",
   "provider": {
     "opencode-go": {
       "models": {
@@ -39,7 +39,7 @@
   ],
   "agent": {
     "team-lead": {
-      "description": "Primary delivery orchestrator. Coordinates Design Evidence → SA → SD → Frontend/Backend → Review → Verify.",
+      "description": "Primary delivery orchestrator. Coordinates Design Evidence → SA → SD → Frontend/Backend → Review → Verify → UI/UX Review.",
       "mode": "primary",
       "prompt": "{file:agents/team-lead.md}",
       "permission": {
@@ -111,9 +111,9 @@
       }
     },
     "verifier": {
-      "description": "Run lint, typecheck, tests, and build to verify code changes. Read-only + bash.",
+      "description": "Verify functional behavior (business, UI function, API/data, security/operations) plus lint, typecheck, tests, and build. Read-only + bash.",
       "mode": "subagent",
-      "model": "opencode-go/deepseek-v4-flash",
+      "model": "opencode-go/deepseek-v4.1-flash",
       "prompt": "{file:agents/verifier.md}",
       "tools": {
         "read": true,
@@ -132,6 +132,18 @@
         "bash": true,
         "write": false,
         "edit": false
+      }
+    },
+    "uiux": {
+      "description": "Read-only UI/UX review: compare the implemented UI with the approved design and report usability, hierarchy, responsive, and accessibility gaps with must-fix, defer, or out-of-scope triage. Writes only the requested review report.",
+      "mode": "subagent",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "prompt": "{file:agents/uiux.md}",
+      "tools": {
+        "read": true,
+        "bash": true,
+        "write": true,
+        "edit": true
       }
     },
     "test-engineer": {
@@ -235,6 +247,12 @@
       "template": "Use the verifier agent to run the full verification suite on the current changes.\n\n$ARGUMENTS",
       "agent": "verifier",
       "subtask": true
+    },
+    "uiux": {
+      "description": "Review the implemented UI against the approved design and report UX-* gaps (must-fix / defer / out-of-scope)",
+      "agent": "uiux",
+      "subtask": true,
+      "template": "Compare the implemented UI with its approved design source for the same route, viewport, and data state. Write docs/specs/<feature>/uiux-review.md with UX-* gaps classified as must-fix, defer, or out-of-scope.\n\n$ARGUMENTS"
     }
   }
 }

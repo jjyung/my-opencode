@@ -13,7 +13,7 @@ description: |
 ```text
 Intake → Evidence → SA → SD → Slice Plan
                          ├→ Frontend slice ─┐
-                         └→ Backend slice ───┼→ Review → QA/Verify → Synthesis
+                         └→ Backend slice ───┼→ Review → QA/Verify → UI/UX review → Synthesis
 ```
 
 ## Dispatch Rules
@@ -24,8 +24,9 @@ Intake → Evidence → SA → SD → Slice Plan
 4. `system-designer` runs after business approval and produces the shared technical design plus role views.
 5. `frontend-dev` and `backend-dev` run concurrently only after their contracts are ready.
 6. `code-reviewer` reviews each bounded slice; `test-engineer` fills test gaps.
-7. `verifier` independently checks business, visual/interaction, API/data, security/operations, and mechanical checks.
-8. `team-lead` resolves conflicts, persists traceability and the final verification report, and starts the fix loop when needed.
+7. `verifier` independently checks functional behavior: business, UI function, API/data, security/operations, and mechanical checks.
+8. `uiux` runs after functional verification passes when Design Evidence exists. It writes `uiux-review.md` with `UX-*` gaps; neither it nor `verifier` signs off. The requirement owner confirms the must-fix list before `frontend-dev` fixes by `UX-*` ID.
+9. `team-lead` resolves conflicts, persists traceability and the final verification report, and starts the fix loop when needed.
 
 ## Slice Requirements
 
@@ -34,7 +35,7 @@ Each dispatched slice MUST include:
 - Input artifact paths and source version
 - Owner and reviewer
 - File and behavior boundary
-- `EVID-*`, `BR-*`, `BUS-*`, `API-*`, `DATA-*`, `AC-*`, and `VER-*` IDs in scope
+- `EVID-*`, `BR-*`, `BUS-*`, `API-*`, `DATA-*`, `AC-*`, `VER-*`, and `UX-*` IDs in scope
 - Expected output and verification command
 
 Do not send a whole page or service to one worker when it can be split into independently reviewable slices.

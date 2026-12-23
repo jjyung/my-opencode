@@ -1,7 +1,7 @@
 # ADR-002: Evidence-First Role Allocation
 
 **Date:** 2026-08-14
-**Status:** Accepted
+**Status:** Accepted (amended by [ADR-003](003-uiux-review-role-split.md): the `verifier`'s visual/interaction scope moved to `uiux`)
 
 ## Context
 

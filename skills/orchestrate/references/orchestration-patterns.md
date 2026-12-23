@@ -5,7 +5,7 @@
 ```text
 Design Evidence → SA → SD ─┐
                             ├→ Frontend slice ─┐
-                            └→ Backend slice ──┼→ Review → QA/Verify → Synthesis
+                            └→ Backend slice ──┼→ Review → QA/Verify → UI/UX review → Synthesis
 ```
 
 ## Agent Dispatch Reference
@@ -20,6 +20,7 @@ Design Evidence → SA → SD ─┐
 | Code review | code-reviewer | 3 |
 | Test generation | test-engineer | 3 |
 | Verification / QA | verifier | 1 |
+| UI/UX review | uiux | 1 |
 
 ## Slice Handoff Format
 
